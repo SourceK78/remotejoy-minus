@@ -17,6 +17,11 @@ Use Pico SDK:
 
 Flash remotejoy_minus_rp2040.uf2 to the RP2040-zero.
 
+To enter BOOTSEL from the installed firmware, connect the RP2040-Zero's USB
+port to your PC while holding **R1 + R2 + Cross (×)** on the player 1 PS2
+controller. Keep holding until the `RPI-RP2` drive appears, then copy the UF2
+to it. Use the physical BOOTSEL button for the first installation.
+
 Wiring and Logs
 ---------------
 

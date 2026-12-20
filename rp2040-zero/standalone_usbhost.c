@@ -6,6 +6,7 @@
 #include "bsp/board.h"
 #include "hardware/adc.h"
 #include "hardware/pwm.h"
+#include "pico/bootrom.h"
 #include "pico/stdlib.h"
 #include "tusb.h"
 #include "remotejoy_minus_protocol.h"
@@ -1302,6 +1303,12 @@ static int read_controller_state(struct ControllerState *state)
 #endif
 }
 
+enum BootMode {
+	BOOT_MODE_NORMAL,
+	BOOT_MODE_WEB_CONFIG,
+	BOOT_MODE_USB_BOOTSEL,
+};
+
 #if INPUT_SOURCE == INPUT_SOURCE_PS2
 /* Player 1 PS2 buttons, read directly or through a multitap. Returns 0 when
  * no controller answers. */
@@ -1332,11 +1339,10 @@ static int ps2_read_boot_buttons(uint32_t *ps2_buttons)
 	return 0;
 }
 
-/* L1+L2+D-pad Down held on the player 1 controller at power-on enters the
- * Web configuration mode. */
-static int config_mode_requested(void)
+static enum BootMode select_boot_mode(void)
 {
-	const uint32_t combo = PS2_BTN_L1 | PS2_BTN_L2 | PS2_BTN_DOWN;
+	const uint32_t bootsel_combo = PS2_BTN_R1 | PS2_BTN_R2 | PS2_BTN_CROSS;
+	const uint32_t config_combo = PS2_BTN_L1 | PS2_BTN_L2 | PS2_BTN_DOWN;
 	uint32_t ps2_buttons;
 	int i;
 
@@ -1344,16 +1350,24 @@ static int config_mode_requested(void)
 	{
 		if(ps2_read_boot_buttons(&ps2_buttons))
 		{
-			return (ps2_buttons & combo) == combo;
+			if((ps2_buttons & bootsel_combo) == bootsel_combo)
+			{
+				return BOOT_MODE_USB_BOOTSEL;
+			}
+			if((ps2_buttons & config_combo) == config_combo)
+			{
+				return BOOT_MODE_WEB_CONFIG;
+			}
+			break;
 		}
 		sleep_ms(20);
 	}
-	return 0;
+	return BOOT_MODE_NORMAL;
 }
 #else
-static int config_mode_requested(void)
+static enum BootMode select_boot_mode(void)
 {
-	return 0;
+	return BOOT_MODE_NORMAL;
 }
 #endif
 
@@ -1991,7 +2005,12 @@ int main(void)
 	rjm_mapping_load();
 	init_status_led();
 	init_controller_input();
-	if(config_mode_requested())
+	enum BootMode boot_mode = select_boot_mode();
+	if(boot_mode == BOOT_MODE_USB_BOOTSEL)
+	{
+		reset_usb_boot(0, 0);
+	}
+	if(boot_mode == BOOT_MODE_WEB_CONFIG)
 	{
 		rjm_config_portal_run(status_led_set_rgb);
 	}

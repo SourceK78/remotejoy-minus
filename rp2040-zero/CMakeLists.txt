@@ -45,6 +45,7 @@ target_include_directories(remotejoy_minus_rp2040 PRIVATE
 # stacks are linked and one is initialized at boot.
 target_link_libraries(remotejoy_minus_rp2040
 	pico_stdlib
+	pico_bootrom
 	hardware_adc
 	hardware_flash
 	hardware_pwm
